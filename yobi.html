@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テキスト表示 予備実験</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 実験室の書式。静かで中立、参加者の注意を刺激カードにだけ向ける
+   IDEA: タイムラインの投稿カード1枚を、白い紙のように台の上に置く
+   PICTURE: 刺激カードそのもの（画面上部・大きく）
+   COLOUR and TYPE: 無彩色のみ（刺激の青・赤と競合させないため）。Noto Sans JP
+   LAYOUT: 1カラム、最大幅 760px。カード→質問の順に縦に並ぶ */
+:root{color-scheme:light;--bg:#ececea;--paper:#fff;--ink:#1d1d1d;--sub:#666;--line:#d4d4d0;--btn:#262626}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 80px}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px}
+.screen{display:none}.screen.on{display:block}[hidden]{display:none!important}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:16px 0}
+label.f{display:block;margin:12px 0 4px;font-weight:500}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid #bbb;border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:110px}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 22px;border-radius:8px;border:1px solid var(--btn);background:var(--btn);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--btn)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #888;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.progress{font-size:14px;color:var(--sub);margin-bottom:8px}
+/* 刺激カード */
+.post{background:#fff;border:1px solid #dcdcdc;border-radius:12px;padding:18px 22px 22px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.post .meta{font-size:13px;color:#888;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.post .av{width:28px;height:28px;border-radius:50%;background:#d9d9d9;flex:none}
+.post .body{font-size:var(--fs,20px);line-height:1.9;color:#333;word-break:normal;overflow-wrap:anywhere}
+.post .body span{transition:none}
+/* VAS */
+.q{padding:14px 0;border-top:1px solid #eee}.q:first-child{border-top:0}
+.q .t{font-weight:500;margin-bottom:6px}
+.vas{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.vas .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+input[type=range]{width:100%;height:44px;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#cfcfcf;border-radius:3px}
+input[type=range]::-moz-range-track{height:6px;background:#cfcfcf;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#333;border:2px solid #fff;box-shadow:0 0 0 1px #333}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#333;border:2px solid #fff}
+input[type=range].untouched::-webkit-slider-thumb{opacity:0}
+input[type=range].untouched::-moz-range-thumb{opacity:0}
+/* 一覧・比較 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
+.grid .post .body{font-size:17px}
+.tag{font-weight:700;color:#333;font-size:14px;margin-bottom:6px}
+.choice{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.choice label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer}
+.choice input{width:18px;height:18px;accent-color:#333}
+.notice{font-size:14px;color:#444;background:#f5f5f3;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+pre{overflow-x:auto;background:#f6f6f4;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:12px;max-height:260px}
+@media(max-width:600px){h1{font-size:24px}.post .body{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- 0. 開始 -->
+<section class="screen on" id="s-start">
+  <h1>日記の表示に関する印象評価</h1>
+  <p class="sub">所要時間：約15分</p>
+  <div class="panel">
+    <p>この実験では、日記の投稿を何件か読み、文字の見た目について印象を答えていただきます。回答は研究目的にのみ使用し、個人が特定される形では公表しません。途中でやめても不利益はありません。</p>
+    <label class="f" for="pid">参加者番号（実験者から伝えられた番号）</label>
+    <input type="number" id="pid" min="0" inputmode="numeric">
+    <label class="f" for="age">年齢</label>
+    <input type="number" id="age" min="10" max="99" inputmode="numeric">
+    <label class="f" for="gender">性別</label>
+    <select id="gender"><option value="">選択してください</option><option>男性</option><option>女性</option><option>その他</option><option>回答しない</option></select>
+    <label class="f" for="cv">赤と青、または色の濃さの見分けにくさを感じることがありますか</label>
+    <select id="cv"><option value="">選択してください</option><option value="no">いいえ</option><option value="yes">はい</option><option value="unknown">分からない</option></select>
+    <label class="choice" style="margin-top:16px;border:0;padding:0"><input type="checkbox" id="agree"> 上記の説明を読み、参加に同意します</label>
+    <div class="row">
+      <button id="btn-start" disabled>開始する</button>
+      <button class="ghost" id="btn-preview">条件一覧（実験者用）</button>
+    </div>
+    <form id="pw-box" hidden style="margin-top:14px">
+      <label class="f" for="pw">実験者用パスワード</label>
+      <div class="row" style="margin-top:4px">
+        <input type="password" id="pw" autocomplete="off" style="width:auto;flex:1 1 200px">
+        <button type="submit">表示</button>
+      </div>
+      <p class="sub" id="pw-err" hidden style="margin-top:8px">パスワードが違います。</p>
+    </form>
+  </div>
+</section>
+
+<!-- 1. 教示 -->
+<section class="screen" id="s-inst">
+  <h1>読み方の説明</h1>
+  <div class="panel">
+    <p>これから表示されるのは、<strong>数日前にあなた自身が書いた日記</strong>だと想像してください。</p>
+    <p>日記の文字は、色や大きさが変わって表示されることがあります。普段、自分の日記を見返すときのように読んでください。</p>
+    <p>読み終えたら「読み終えた」を押し、表示に対する印象を答えてください。スライダーの線上をクリック（タップ）すると印がつきます。正解はないので、感じたとおりに答えてください。</p>
+    <p>まず練習を1回行います。</p>
+  </div>
+  <div class="row"><button id="btn-inst">練習を始める</button></div>
+</section>
+
+<!-- 2. 試行（練習・本試行共通） -->
+<section class="screen" id="s-trial">
+  <div class="progress" id="prog"></div>
+  <div class="post"><div class="meta"><span class="av"></span><span>あなた</span><span>·</span><span id="when"></span></div><div class="body" id="stim"></div></div>
+  <div class="row" id="read-row"><button id="btn-read">読み終えた</button></div>
+  <div class="panel" id="qpanel" hidden>
+    <div id="qs"></div>
+    <div class="row"><button id="btn-next" disabled>次へ</button><span class="sub" id="remain"></span></div>
+  </div>
+</section>
+
+<!-- 3. 一括比較 -->
+<section class="screen" id="s-compare">
+  <h1>表示の比較</h1>
+  <p>同じ日記を、これまでとは違う表示で並べました。自分の日記を見返すときのことを考えて選んでください。</p>
+  <div class="grid" id="cmp-grid"></div>
+  <div class="panel">
+    <div class="t" style="font-weight:500">見返すときに最も使いたい表示</div>
+    <div class="choice" id="best"></div>
+    <div class="t" style="font-weight:500;margin-top:12px">見返すときに最も使いたくない表示</div>
+    <div class="choice" id="worst"></div>
+    <label class="f" for="comment">選んだ理由や、表示について気づいたこと（自由記述）</label>
+    <textarea id="comment"></textarea>
+    <div class="row"><button id="btn-finish" disabled>回答を終える</button></div>
+  </div>
+</section>
+
+<!-- 4. 終了 -->
+<section class="screen" id="s-end">
+  <h1>ご協力ありがとうございました</h1>
+  <div class="panel">
+    <p>完了コード：<strong id="code"></strong></p>
+    <p class="sub" id="save-status"></p>
+    <div class="row"><button id="btn-copy">データをコピー</button><button class="ghost" id="btn-dl">CSV を保存</button></div>
+    <p class="sub" style="margin-top:12px">実験者の指示に従ってデータを提出してください。ボタンが使えない場合は、下の枠の内容をすべて選択してコピーしてください。</p>
+    <pre id="csv"></pre>
+  </div>
+</section>
+
+<!-- 実験者用：条件一覧 -->
+<section class="screen" id="s-preview">
+  <h1>条件一覧</h1>
+  <p class="sub">各条件の見え方を確認するための画面です。参加者には見せないでください。</p>
+  <div class="row" style="margin-top:6px">
+    <label for="pv-text" class="sub">刺激文</label>
+    <select id="pv-text" style="width:auto"></select>
+    <button class="ghost" id="btn-back">戻る</button>
+  </div>
+  <div class="grid" id="pv-grid"></div>
+</section>
+
+</main>
+<script>
+{
+/* ============ 設定（ここを書き換える） ============ */
+const CFG = {
+  HUE_POS: 215,      // ポジティブ語の色相（青）
+  HUE_NEG: 355,      // ネガティブ語の色相（赤）
+  SAT_ON: 75,        // 着色ありの彩度 %
+  L_MAX: 70,         // 濃淡あり：明度 = L_MAX - L_SLOPE × |極性値|
+  L_SLOPE: 40,
+  SHRINK: 0.8,       // ネガティブ縮小の倍率
+  FONT_PX: 20,       // 本文サイズ
+  INCLUDE_C0: false, // true にすると参照条件 C0（普通の文字）を本試行に加え 9 試行にする
+  GAS_URL: ''        // Google Apps Script の Web アプリ URL（自前サーバで公開する場合のみ有効）
+};
+/* 刺激文：[語|極性値] で感情語を指定。T0 は練習・一括比較用 */
+const TEXTS = {
+  T0:'久しぶりに部屋を片付けて[すっきりした|0.6]。でも大事な手紙が見つからず[悲しかった|-0.6]。最後に見つかって本当に[嬉しかった|0.9]。片付けは[面倒|-0.3]だが、またやろう。',
+  T1:'今日はゼミの発表で朝から[緊張|-0.6]していた。資料に[不安|-0.3]な部分もあったが、質問にうまく答えられて[ほっとした|0.6]。先生にも褒められて[嬉しかった|0.9]。',
+  T2:'バイト先で理不尽なことを言われて本当に[腹が立った|-0.9]。帰りの電車でも[イライラ|-0.6]が収まらなかった。家で好きな音楽を聴いたら少し[落ち着いた|0.6]。明日は[穏やか|0.3]に過ごしたい。',
+  T3:'久しぶりに地元の友達と集まって[楽しかった|0.9]。昔話で[懐かしい|0.6]気持ちになった。ただ、一人だけ来られなくて[残念|-0.6]だった。帰り際は少し[寂しい|-0.3]気がした。',
+  T4:'レポートの締め切りに間に合わず[焦った|-0.6]。計画を立てられない自分が[情けない|-0.9]。友達が励ましてくれたのが[ありがたかった|0.6]。少しだけ[前向き|0.3]になれた。',
+  T5:'朝早く起きて散歩をしたら[気持ちよかった|0.6]。公園の桜がとても[きれい|0.9]だった。帰りに転んで膝をすりむき、[痛かった|-0.6]。人に見られて少し[恥ずかしかった|-0.3]。',
+  T6:'楽しみにしていたライブが中止になって[ショック|-0.9]だった。一日中[憂鬱|-0.6]で何も手につかなかった。夜に友達と電話して[笑えた|0.6]。それだけは[救い|0.3]だった。',
+  T7:'新しいカフェに行ってみたら雰囲気が[素敵|0.9]だった。ケーキも[美味しかった|0.6]。ただ店内が混んでいて少し[窮屈|-0.3]だった。会計の高さには[がっかり|-0.6]した。',
+  T8:'面接の結果が届かず一日中[落ち着かなかった|-0.6]。不合格だったらと思うと[怖かった|-0.9]。夕方に家族と話して[安心|0.6]した。夕飯の鍋が[温かかった|0.3]。'
+};
+const MAIN = ['T1','T2','T3','T4','T5','T6','T7','T8'];
+const WHEN = ['3日前','4日前','5日前','6日前','1週間前','8日前','9日前','10日前','2週間前'];
+const CONDS = [
+  {id:'C1',hue:1,light:1,shrink:1},{id:'C2',hue:1,light:1,shrink:0},
+  {id:'C3',hue:1,light:0,shrink:1},{id:'C4',hue:1,light:0,shrink:0},
+  {id:'C5',hue:0,light:1,shrink:1},{id:'C6',hue:0,light:1,shrink:0},
+  {id:'C7',hue:0,light:0,shrink:1},{id:'C8',hue:0,light:0,shrink:0}
+];
+const C0 = {id:'C0',plain:1,hue:'',light:'',shrink:''};
+const QS = [
+  ['Q1','文字の見た目から、書いたときの気持ちが伝わってきた'],
+  ['Q2','どこにポジティブ／ネガティブな気持ちが書かれているか、すぐに分かった'],
+  ['Q3','気持ちの強いところ・弱いところの違いが見た目から分かった'],
+  ['Q4','文章が読みやすかった'],
+  ['Q5','文字の見た目に違和感がなかった'],
+  ['Q6','この表示は好ましい'],
+  ['Q7','この表示で自分の日記を見返すと、そのときの気持ちを振り返りやすそうだ'],
+  ['Q8','この日記全体の雰囲気は','とてもネガティブ','とてもポジティブ']
+];
+
+/* ============ 準備 ============ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse = src => src.split(/(\[[^\]]+\])/).filter(Boolean).map(t => {
+  const m = t.match(/^\[(.+)\|(-?[\d.]+)\]$/);
+  return m ? {w:m[1], v:Math.round(parseFloat(m[2])*10)/10} : {w:t, v:0};
+});
+const SEG = Object.fromEntries(Object.entries(TEXTS).map(([k,s]) => [k, parse(s)]));
+const valenceOf = k => SEG[k].reduce((a,s) => a + s.v, 0);
+const lOf = v => CFG.L_MAX - CFG.L_SLOPE * Math.abs(v);
+const allEmo = MAIN.flatMap(k => SEG[k].filter(s => s.v !== 0));
+const L_FIXED = Math.round(allEmo.reduce((a,s) => a + lOf(s.v), 0) / allEmo.length * 10) / 10;
+document.documentElement.style.setProperty('--fs', CFG.FONT_PX + 'px');
+
+function render(textId, c){
+  return SEG[textId].map(s => {
+    if (!s.v || c.plain) return esc(s.w);
+    const h = s.v > 0 ? CFG.HUE_POS : CFG.HUE_NEG;
+    const sat = c.hue ? CFG.SAT_ON : 0;
+    const l = c.light ? lOf(s.v) : L_FIXED;
+    const size = (c.shrink && s.v < 0) ? `font-size:${CFG.SHRINK}em;` : '';
+    return `<span style="color:hsl(${h},${sat}%,${l}%);${size}">${esc(s.w)}</span>`;
+  }).join('');
+}
+const card = (textId, c, when) => `<div class="post"><div class="meta"><span class="av"></span><span>あなた</span><span>·</span><span>${esc(when)}</span></div><div class="body">${render(textId, c)}</div></div>`;
+
+/* Williams 型均衡ラテン方格（偶数 n） */
+function williams(n){
+  const first = []; let lo = 0, hi = n - 1;
+  for (let j = 0; j < n; j++) first.push(j % 2 === 0 ? lo++ : hi--);
+  return [...Array(n)].map((_, r) => first.map(x => (x + r) % n));
+}
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+
+/* ============ 状態 ============ */
+const S = {info:{}, plan:[], i:-1, rows:[], tShow:0, tRead:0, final:{}, started:new Date().toISOString()};
+
+function buildPlan(pid){
+  const conds = CFG.INCLUDE_C0 ? [...CONDS, C0] : CONDS;
+  const n = conds.length;
+  const order = williams(n % 2 ? n + 1 : n)[pid % (n % 2 ? n + 1 : n)].filter(x => x < n);
+  // 条件 Ck には文 T((k + pid) mod 8 + 1)。C0 を入れた場合は文が足りないため、C1–C8 のいずれかと同じ文を使う
+  return order.map((k, pos) => {
+    const c = conds[k];
+    const textId = c.plain ? MAIN[(pid + 3) % 8] : MAIN[(k + pid) % 8];
+    return {c, textId, pos: pos + 1, when: WHEN[pos % WHEN.length]};
+  });
+}
+
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0,0); }
+
+/* ============ 開始画面 ============ */
+const startFields = ['pid','age','gender','cv','agree'];
+function checkStart(){
+  const ok = $('pid').value !== '' && $('age').value !== '' && $('gender').value && $('cv').value && $('agree').checked;
+  $('btn-start').disabled = !ok;
+}
+startFields.forEach(id => $(id).addEventListener('input', checkStart));
+startFields.forEach(id => $(id).addEventListener('change', checkStart));
+$('btn-start').addEventListener('click', () => {
+  const pid = parseInt($('pid').value, 10);
+  S.info = {pid, age:$('age').value, gender:$('gender').value, cv:$('cv').value};
+  S.plan = buildPlan(Math.abs(pid));
+  show('s-inst');
+});
+$('btn-inst').addEventListener('click', () => { S.i = -1; startTrial(); });
+
+/* ============ 試行 ============ */
+function vasHTML(q, i){
+  const lo = q[2] || '全くあてはまらない', hi = q[3] || '非常にあてはまる';
+  return `<div class="q"><div class="t">${esc(q[1])}</div><div class="vas">
+    <input type="range" min="0" max="99" step="1" value="50" class="untouched" data-q="${q[0]}" aria-label="${esc(q[1])}">
+    <div class="ends"><span>${esc(lo)}</span><span>${esc(hi)}</span></div></div></div>`;
+}
+function startTrial(){
+  const practice = S.i < 0;
+  const t = practice ? {c:C0, textId:'T0', pos:0, when:'2日前'} : S.plan[S.i];
+  $('prog').textContent = practice ? '練習' : `${S.i + 1} / ${S.plan.length}`;
+  $('when').textContent = t.when;
+  $('stim').innerHTML = render(t.textId, t.c);
+  $('read-row').hidden = false; $('qpanel').hidden = true;
+  $('qs').innerHTML = QS.map(vasHTML).join('');
+  $('btn-next').disabled = true; $('btn-next').textContent = practice ? '本番を始める' : (S.i === S.plan.length - 1 ? '次へ（最後の質問へ）' : '次へ');
+  updateRemain();
+  S.tShow = performance.now();
+  show('s-trial');
+}
+function updateRemain(){
+  const left = [...$('qs').querySelectorAll('input.untouched')].length;
+  $('remain').textContent = left ? `未回答 ${left} 問` : '';
+  $('btn-next').disabled = left > 0;
+}
+$('qs').addEventListener('input', e => { if (e.target.type === 'range'){ e.target.classList.remove('untouched'); updateRemain(); } });
+$('qs').addEventListener('pointerdown', e => { if (e.target.type === 'range'){ e.target.classList.remove('untouched'); setTimeout(updateRemain, 0); } });
+$('btn-read').addEventListener('click', () => {
+  S.tRead = performance.now();
+  $('read-row').hidden = true; $('qpanel').hidden = false;
+});
+$('btn-next').addEventListener('click', () => {
+  if (S.i >= 0){
+    const t = S.plan[S.i], now = performance.now();
+    const ans = Object.fromEntries([...$('qs').querySelectorAll('input[type=range]')].map(r => [r.dataset.q, +r.value]));
+    S.rows.push({pos:t.pos, cond:t.c.id, hue:t.c.hue, light:t.c.light, shrink:t.c.shrink, text:t.textId,
+      text_valence: valenceOf(t.textId) > 0 ? 'pos' : 'neg', ...ans,
+      read_ms:Math.round(S.tRead - S.tShow), answer_ms:Math.round(now - S.tRead)});
+  }
+  S.i++;
+  if (S.i < S.plan.length) startTrial(); else startCompare();
+});
+
+/* ============ 一括比較 ============ */
+const LETTERS = 'ABCDEFGH';
+function startCompare(){
+  S.cmp = shuffle(CONDS).map((c, i) => ({c, L:LETTERS[i]}));
+  $('cmp-grid').innerHTML = S.cmp.map(x => `<div><div class="tag">${x.L}</div>${card('T0', x.c, '2日前')}</div>`).join('');
+  const opts = name => S.cmp.map(x => `<label><input type="radio" name="${name}" value="${x.L}">${x.L}</label>`).join('');
+  $('best').innerHTML = opts('best'); $('worst').innerHTML = opts('worst');
+  show('s-compare');
+}
+function checkFinish(){
+  const b = document.querySelector('input[name=best]:checked'), w = document.querySelector('input[name=worst]:checked');
+  $('btn-finish').disabled = !(b && w && b.value !== w.value);
+}
+$('s-compare').addEventListener('change', checkFinish);
+$('btn-finish').addEventListener('click', () => {
+  const pick = n => { const L = document.querySelector(`input[name=${n}]:checked`).value; return S.cmp.find(x => x.L === L).c.id; };
+  S.final = {best:pick('best'), worst:pick('worst'), comment:$('comment').value, cmp_order:S.cmp.map(x => x.L + '=' + x.c.id).join(' ')};
+  finish();
+});
+
+/* ============ 保存 ============ */
+const COLS = ['pid','age','gender','color_vision','pos','cond','hue','light','shrink','text','text_valence','Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','read_ms','answer_ms','best','worst','comment','cmp_order','started_at','L_fixed'];
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+function toCSV(){
+  const lines = S.rows.map(r => [S.info.pid, S.info.age, S.info.gender, S.info.cv, r.pos, r.cond, r.hue, r.light, r.shrink, r.text, r.text_valence,
+    r.Q1, r.Q2, r.Q3, r.Q4, r.Q5, r.Q6, r.Q7, r.Q8, r.read_ms, r.answer_ms, S.final.best, S.final.worst, S.final.comment, S.final.cmp_order, S.started, L_FIXED].map(csvCell).join(','));
+  return [COLS.join(','), ...lines].join('\n');
+}
+function finish(){
+  const csv = toCSV();
+  const code = 'P' + S.info.pid + '-' + Date.now().toString(36).slice(-5).toUpperCase();
+  $('code').textContent = code; $('csv').textContent = csv;
+  try { localStorage.setItem('prelim_' + S.info.pid + '_' + Date.now(), csv); } catch (e) {}
+  if (CFG.GAS_URL){
+    $('save-status').textContent = '送信中…';
+    fetch(CFG.GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({code, info:S.info, rows:S.rows, final:S.final, csv})})
+      .then(() => { $('save-status').textContent = 'データを送信しました。'; })
+      .catch(() => { $('save-status').textContent = '自動送信できませんでした。下のボタンでデータを保存してください。'; });
+  }
+  show('s-end');
+}
+$('btn-copy').addEventListener('click', () => {
+  navigator.clipboard.writeText($('csv').textContent)
+    .then(() => { $('btn-copy').textContent = 'コピーしました'; })
+    .catch(() => { $('btn-copy').textContent = 'コピーできませんでした'; });
+});
+$('btn-dl').addEventListener('click', () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + $('csv').textContent], {type:'text/csv'}));
+    a.download = `prelim_P${S.info.pid}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { $('btn-dl').textContent = '保存できませんでした'; }
+});
+
+/* ============ 条件一覧 ============ */
+$('pv-text').innerHTML = Object.keys(TEXTS).map(k => `<option value="${k}">${k}（合計 ${valenceOf(k) > 0 ? '+' : ''}${valenceOf(k).toFixed(1)}）</option>`).join('');
+function drawPreview(){
+  const k = $('pv-text').value;
+  const lab = c => c.plain ? 'C0 参照（普通の文字）' : `${c.id}　着色${c.hue?'あり':'なし'}・濃淡${c.light?'あり':'なし'}・縮小${c.shrink?'あり':'なし'}`;
+  $('pv-grid').innerHTML = [...CONDS, C0].map(c => `<div><div class="tag">${esc(lab(c))}</div>${card(k, c, '3日前')}</div>`).join('')
+    + `<div class="notice">濃淡なしの明度：${L_FIXED}%（T1–T8 の感情語の平均）。参照条件 C0 は ${CFG.INCLUDE_C0 ? '本試行に含む' : '本試行に含まない'} 設定です。</div>`;
+}
+$('pv-text').addEventListener('change', drawPreview);
+/* パスワード（平文ではなく SHA-256 のハッシュで照合） */
+const PW_HASH = '26363686135e1e729707344a51541449d1d9cce409bfe3350d0e47c1c0c63482';
+async function sha256(s){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+$('btn-preview').addEventListener('click', () => {
+  $('pw-box').hidden = !$('pw-box').hidden;
+  $('pw-err').hidden = true;
+  if (!$('pw-box').hidden) $('pw').focus();
+});
+$('pw-box').addEventListener('submit', async e => {
+  e.preventDefault();
+  let ok = false;
+  try { ok = (await sha256($('pw').value)) === PW_HASH; } catch (err) {}
+  if (ok){
+    $('pw').value = ''; $('pw-box').hidden = true; $('pw-err').hidden = true;
+    drawPreview(); show('s-preview');
+  } else {
+    $('pw-err').hidden = false; $('pw').select();
+  }
+});
+$('btn-back').addEventListener('click', () => show('s-start'));
+}
+</script>
+</body>
+</html>
